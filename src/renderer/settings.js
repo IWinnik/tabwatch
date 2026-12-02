@@ -143,7 +143,7 @@
     });
     return [
       h('h3', { text: 'Terminal agents' }),
-      h('p', { class: 'set-note', text: 'These appear under "+" in the sidebar, on the start screen and in the command palette. The command is typed into a new Git Bash tab, so ~/.bashrc functions (like codexw) work.' }),
+      h('p', { class: 'set-note', text: 'These appear under "+" in the sidebar, on the start screen and in the command palette. The command is typed into a new ' + (ST.IS_WIN ? 'Git Bash tab, so ~/.bashrc functions' : 'shell tab, so functions from your ~/.bashrc / ~/.zshrc') + ' (like codexw) work.' }),
       h('div', { class: 'ag-head' }, h('span'), h('span', { text: 'Name' }), h('span', { text: 'Command' }), h('span', { text: 'Type' }), h('span', { text: 'Show' }), h('span'), h('span'), h('span')),
       h('div', { class: 'ag-list' }, rows.length ? rows : h('div', { class: 'set-note', text: 'No agents. Add one below or re-detect.' })),
       h('div', { class: 'set-actions' },

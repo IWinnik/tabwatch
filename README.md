@@ -8,7 +8,7 @@
 
 It remembers which Claude Code, Codex and OpenCode session was running in every tab, and brings them all back after a crash, update or reboot with one shortcut.
 
-`Windows` · `Git Bash` · `Electron` · `xterm.js` · made with ☕ and 🌲 in Poland
+`Windows` · `macOS` · `Linux` · `bash` · `zsh` · `Electron` · `xterm.js` · made with ☕ and 🌲 in Poland
 
 </div>
 
@@ -46,11 +46,31 @@ There's no company behind it and no roadmap committee. It's a hobby project, wri
 
 ## Quick start
 
+TabWatch was born on Windows and lives there every day. **macOS and Linux support is new and experimental:** it is tested in CI on all three systems, but it hasn't met many real Macs and Linux desktops yet. If something looks off, [open an issue](https://github.com/IWinnik/tabwatch/issues). Feedback is very welcome, screenshots even more.
+
+**Requirements:** Node.js 20+ and Git, plus:
+
+- **Windows:** [Git for Windows](https://git-scm.com/download/win) (tabs run Git Bash).
+- **macOS:** nothing extra. Tabs run your `$SHELL` (zsh or bash).
+- **Linux:** `python3`, `make` and `g++`, so `npm install` can build node-pty (e.g. `sudo apt install python3 make g++`). Tabs run your `$SHELL` (bash or zsh).
+
+### Windows
+
 ```bash
 npm install
 npm run install-hooks    # adds hooks to ~/.claude/settings.json and ~/.codex/hooks.json (backs them up first)
 start-tabwatch.cmd       # or: npm start
 ```
+
+### macOS / Linux
+
+```bash
+npm install
+npm run install-hooks    # same hooks, same backups
+./start-tabwatch.sh      # or: npm start
+```
+
+Tabs start your login shell through a small wrapper. It loads your own `~/.bashrc` / `~/.zshrc` as usual and tells TabWatch the current directory (OSC 7). Other shells (fish, nushell…) aren't supported yet, so those tabs run bash. `TABWATCH_SHELL=/path/to/zsh` picks the shell by hand.
 
 **Codex:** in every Codex profile run `/hooks` once and trust the TabWatch hooks. Until you do, TabWatch finds the session from the rollout files in `~/.codex*/sessions`, which works but is slower.
 
@@ -60,13 +80,15 @@ start-tabwatch.cmd       # or: npm start
 codexw() { CODEX_HOME="$HOME/.codex-work" codex "$@"; }
 ```
 
-sessions from that profile are resumed with `codexw resume <id>`. You can also map them by hand in `~/.tabwatch/config.json`:
+sessions from that profile are resumed with `codexw resume <id>`. On macOS/Linux, TabWatch also looks in `~/.bash_profile`, `~/.bash_aliases` and `~/.zshrc`. You can also map them by hand in `~/.tabwatch/config.json`:
 
 ```json
 { "codexLaunchers": { "C:\\Users\\me\\.codex-work": "codexw" } }
 ```
 
 ## Shortcuts
+
+On macOS, use **⌘** wherever the table says `Ctrl`: `⇧⌘P` for the palette, `⌘1..9` for tabs, `⌘C` / `⌘V` to copy and paste. Plain `Ctrl` keys always go to the terminal, so `^C` and `^R` work as usual (`Ctrl+Tab` still switches tabs). `Option` acts as Meta, which is handy for `Option+Enter` in Claude Code. The app shows the right symbols on each system.
 
 | Shortcut | Action |
 |---|---|
@@ -85,7 +107,8 @@ sessions from that profile are resumed with `codexw resume <id>`. You can also m
 | `Ctrl+Shift+←/→` | move tab |
 | `F2` / double-click | rename tab |
 | `Ctrl+,` | settings |
-| right click | copy selection, or paste if nothing is selected |
+| right click | copy selection, or paste if nothing is selected (macOS: a context menu, switchable in Settings) |
+| middle click | paste (Linux: the primary selection, like other Linux terminals) |
 
 ## Status dots
 
@@ -95,7 +118,7 @@ sessions from that profile are resumed with `codexw resume <id>`. You can also m
 
 ```
  ┌──────────── TabWatch (Electron main) ────────────┐
- │  tab ──► Git Bash (node-pty), env TABWATCH_TAB_ID │
+ │  tab ──► bash / zsh (node-pty), TABWATCH_TAB_ID   │
  │            │                                      │
  │            ▼                                      │
  │   claude / codex / opencode                       │
@@ -108,7 +131,7 @@ sessions from that profile are resumed with `codexw resume <id>`. You can also m
 - Every tab gets `TABWATCH_TAB_ID` in its environment. The agents' hooks write `session_id`, status, the reason they are waiting, the last prompt and reply, and context % to `~/.tabwatch/tabs/<id>.json`.
 - The app keeps the tab list in `~/.tabwatch/state.json` and saves it on every change.
 - **No hooks?** Codex sessions are matched from `<CODEX_HOME>/sessions/**/rollout-*.jsonl` across all profiles, by working directory and start time. Codex writes that file only on the first prompt, so TabWatch keeps looking for hours. OpenCode sessions come from `opencode session list` and are resumed with `opencode --session <id>`, or `--continue` as a fallback.
-- **Agent exited?** When the bash prompt comes back (OSC 7, read from the live terminal output), the session moves to the tab's `lastSession` instead of disappearing.
+- **Agent exited?** When the shell prompt comes back (OSC 7, read from the live terminal output), the session moves to the tab's `lastSession` instead of disappearing.
 - Git info (repo, branch, worktree, changes) is refreshed every 15 s and after each prompt.
 
 ### Files
@@ -127,15 +150,19 @@ sessions from that profile are resumed with `codexw resume <id>`. You can also m
 |---|---|
 | `TABWATCH_AUTORESTORE=1` | restore tabs on start without asking |
 | `TABWATCH_CLAUDE_WINDOW` | Claude context window size for % (default 200000) |
-| `TABWATCH_GIT_BASH` | path to `bash.exe` |
+| `TABWATCH_GIT_BASH` | Windows: path to `bash.exe` |
+| `TABWATCH_SHELL` | macOS/Linux: the tab shell (bash or zsh), default `$SHELL` |
 
 ## Development
 
 ```bash
 npm start          # run the app
 npm test           # node:test suite (no extra dependencies)
+npm run smoke      # runs the real app once with a throw-away state dir: checks a tab, takes screenshots
 npm run uninstall-hooks
 ```
+
+CI (GitHub Actions) runs the tests and the smoke test on Windows, macOS and Linux and keeps the screenshots as artifacts. `scripts/make-icon.py` and `scripts/set-shortcut-aumid.ps1` are Windows / dev-only helpers.
 
 The code is plain JavaScript, with no build step:
 
@@ -156,7 +183,11 @@ See [VISION.md](VISION.md) for the principles (the main one: **never lose a sess
 
 **Does it send anything anywhere?** No. Everything stays in `~/.tabwatch` and your agents' own folders.
 
-**macOS / Linux?** Not yet. It's built around Windows and Git Bash, because that's what runs in the office by the forest. PRs welcome.
+**macOS / Linux?** Yes, experimentally. TabWatch grew up on Windows and Git Bash, because that's what runs in the office by the forest. The Mac and Linux versions have passed CI, but they haven't survived a real working week yet. Bash and zsh are supported. If your agents lose their memory on a Mac or a penguin, please tell me. PRs welcome too.
+
+**Linux: Electron says "The SUID sandbox helper binary was found, but is not configured correctly".** Some distros (e.g. Ubuntu 24.04) block Electron's sandbox for apps started from a folder. Fix the helper once with `sudo chown root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox`, or start with `./start-tabwatch.sh --no-sandbox`.
+
+**macOS: a tab says "posix_spawnp failed".** node-pty's helper lost its executable bit. `npm install` fixes it (postinstall); by hand: `chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper`.
 
 **I lost a session anyway. Now what?** Look in `~/.tabwatch/snapshots/latest.txt`: every session TabWatch has seen is there as a command you can paste.
 

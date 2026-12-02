@@ -799,7 +799,7 @@ function exportSessions(reason = 'manual') {
   const json = { savedAt: now.toISOString(), reason, sessions: list, tabs: all };
   const lines = [
     `# TabWatch sessions — ${now.toLocaleString()} (${reason})`,
-    `# ${resumable.length} resumable of ${list.length} tabs. Paste a line into Git Bash to resume.`,
+    `# ${resumable.length} resumable of ${list.length} tabs. Paste a line into ${PL.IS_WIN ? 'Git Bash' : 'a terminal'} to resume.`,
     '',
   ];
   for (const s of list) {

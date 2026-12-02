@@ -264,7 +264,7 @@ function scanOsc7(carry, chunk) {
 }
 
 // OSC 7 payload (`file://host/path`) -> the tab's directory as a native path, or null.
-// win32 (Git Bash): `file://host/C:/x` or `file://host/c/x` -> "C:\\x" (historical behaviour, host ignored).
+// win32 (Git Bash): `file://host/C:/x` or `file://host//c/x` -> "C:\\x" (historical behaviour, host ignored).
 // POSIX: `file://host/home/x` -> "/home/x" (percent-decoded; a leading "//" from older wrappers is
 // collapsed). A payload from another machine (e.g. an ssh session's shell) is ignored.
 function parseOsc7(raw, { platform = process.platform, hostname = null } = {}) {
