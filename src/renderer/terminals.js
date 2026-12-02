@@ -104,7 +104,8 @@
         let y = b.baseY + b.cursorY;
         let s = (b.getLine(y) && b.getLine(y).translateToString(true)) || '';
         while (y > 0 && b.getLine(y) && b.getLine(y).isWrapped) { y--; s = b.getLine(y).translateToString(true) + s; }
-        const m = s.match(/^.*?[$#]\s(.*)$/);
+        // bash ends its prompt with $ or #; zsh with % (default) or ❯ (common themes) on macOS/Linux
+        const m = s.match(ST.IS_WIN ? /^.*?[$#]\s(.*)$/ : /^.*?[$#%❯]\s(.*)$/);
         return m ? m[1].trim().slice(0, 300) : null;
       } catch { return null; }
     };

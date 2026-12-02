@@ -1,0 +1,4 @@
+# Shell scripts must keep LF line endings on every OS (a CR breaks bash/zsh), also on Windows
+# checkouts with core.autocrlf=true.
+*.sh text eol=lf
+shell/** text eol=lf

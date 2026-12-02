@@ -28,8 +28,23 @@ const sessionIndex = optional('./sessionIndex');
 const { detectAgents } = require('./agents');
 const usage = optional('./usage');
 
-const GIT_BASH = process.env.TABWATCH_GIT_BASH || 'C:\\Program Files\\Git\\bin\\bash.exe';
-const WRAPPER = path.resolve(__dirname, '..', '..', 'shell', 'bashrc-wrapper.sh');
+const shellMod = require('./shell');
+
+// macOS apps started from Finder/Dock get launchd's minimal PATH (/usr/bin:/bin:…), so git, node
+// and opencode from Homebrew/nvm aren't found by the main process. Ask the login shell once (2 s max).
+function fixMacPath() {
+  if (!PL.IS_MAC) return;
+  try {
+    const sh = process.env.SHELL && path.isAbsolute(process.env.SHELL) ? process.env.SHELL : '/bin/zsh';
+    const r = require('child_process').spawnSync(sh, ['-ilc', 'printf "__TW_PATH__%s__TW_PATH__" "$PATH"'],
+      { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const m = /__TW_PATH__([\s\S]*?)__TW_PATH__/.exec(r.stdout || '');
+    if (!m || !m[1]) return;
+    const merged = [...new Set([...m[1].split(':'), ...String(process.env.PATH || '').split(':')].filter(Boolean))];
+    process.env.PATH = merged.join(':');
+  } catch {}
+}
+fixMacPath();
 const SAFE_ID = /^[A-Za-z0-9_-]{8,128}$/;
 const SAFE_CMD = /^[\w .:/=~@+,-]{1,200}$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -152,9 +167,13 @@ function shellEnv(tabId) {
     TABWATCH_STATE_DIR: P.STATE_DIR,
     TERM_PROGRAM: 'TabWatch',
     COLORTERM: 'truecolor',
-    CHERE_INVOKING: '1',
-    MSYSTEM: process.env.MSYSTEM || 'MINGW64',
   };
+  if (PL.IS_WIN) {
+    env.CHERE_INVOKING = '1'; // Git Bash: start in the given cwd, not $HOME
+    env.MSYSTEM = process.env.MSYSTEM || 'MINGW64';
+  }
+  // Started from Finder/Dock, macOS apps get no locale: without it zsh/bash mangle UTF-8 input.
+  if (PL.IS_MAC && !env.LANG && !env.LC_ALL && !env.LC_CTYPE) env.LANG = 'en_US.UTF-8';
   if (tabId) env.TABWATCH_TAB_ID = tabId; else delete env.TABWATCH_TAB_ID;
   for (const k of Object.keys(env)) {
     // Parent-session markers (when TabWatch was launched from inside Claude/Codex) — otherwise
@@ -169,14 +188,32 @@ function shellEnv(tabId) {
   return env;
 }
 
+let tabShell = null;
+let shellNoticeSent = false;
+function currentShell() {
+  if (!tabShell) {
+    tabShell = shellMod.resolveShell();
+    logLine('tab shell:', tabShell.file, tabShell.kind, tabShell.fallbackFrom ? `(fallback from ${tabShell.fallbackFrom})` : '');
+  }
+  return tabShell;
+}
+// A shell without a TabWatch wrapper (fish, …) runs bash instead: say so once.
+function shellNotice() {
+  const sh = currentShell();
+  if (!sh.fallbackFrom || shellNoticeSent) return;
+  shellNoticeSent = true;
+  send('notice', `${path.basename(sh.fallbackFrom)} isn't supported yet, tabs run bash. Set TABWATCH_SHELL to a bash or zsh path to choose.`);
+}
+
 function spawnPane(paneId, { cwd, cols, rows, tabEnvId }) {
-  const proc = pty.spawn(GIT_BASH, ['--rcfile', PL.toShellPath(WRAPPER), '-i'], {
+  const spec = shellMod.launchSpec(currentShell(), shellEnv(tabEnvId), { toShellPath: PL.toShellPath });
+  const proc = pty.spawn(spec.file, spec.args, {
     name: 'xterm-256color',
     cols: cols || 120,
     rows: rows || 30,
     cwd,
-    env: shellEnv(tabEnvId),
-    useConpty: true,
+    env: spec.env,
+    ...(PL.IS_WIN ? { useConpty: true } : {}),
   });
   ptys.set(paneId, proc);
   replayDrop(paneId);
@@ -267,7 +304,7 @@ function createTab(opts = {}) {
   const t = {
     tabId: opts.tabId || crypto.randomUUID(),
     customTitle: opts.customTitle || null,
-    shell: 'gitbash',
+    shell: currentShell().name, // 'gitbash' on Windows, 'bash' / 'zsh' elsewhere
     cwd: opts.cwd || null,
     agent: null, sessionId: null, agentCwd: null, codexHome: null, status: null, contextPct: null,
     reason: null,
@@ -1103,6 +1140,7 @@ if (!app.requestSingleInstanceLock()) {
     win.webContents.once('did-finish-load', () => {
       if (pendingRestore.length && autoRestoreEnabled()) restoreAll();
       else if (!pendingRestore.length) createTab();
+      shellNotice();
       // Diagnostics: TABWATCH_TEST_JS=<code> runs in the renderer 4 s after load (UI tests).
       if (process.env.TABWATCH_TEST_JS) {
         setTimeout(() => win.webContents.executeJavaScript(process.env.TABWATCH_TEST_JS).catch((e) => logLine('test js', e)), 4000);
