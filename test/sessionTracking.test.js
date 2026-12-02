@@ -88,6 +88,39 @@ test('OSC 7 prompt detection on the PTY stream, across chunk boundaries', () => 
   assert.deepEqual(T.scanOsc7('', '\x1b]0;title\x07').payloads, []);
 });
 
+test('parseOsc7 on Windows: drive and MSYS paths, host ignored (historical behaviour)', () => {
+  const w = (raw) => T.parseOsc7(raw, { platform: 'win32' });
+  assert.equal(w('file://host/C:/dev/work'), 'C:\\dev\\work');
+  assert.equal(w('file://host//c/dev/work'), 'C:\\dev\\work', 'MSYS /c/... (pwd without -W)');
+  assert.equal(w('file://HOST/C:/My%20Dir/x'), 'C:\\My Dir\\x');
+  assert.equal(w('file://host/C:/My Dir'), 'C:\\My Dir', 'older wrapper sent spaces raw');
+  assert.equal(w('file://other-machine/C:/x'), 'C:\\x');
+  assert.equal(w('file://host//home/x'), null, 'POSIX paths are not a Windows cwd');
+  assert.equal(w('file://host/home/x'), null);
+  assert.equal(w(''), null);
+});
+
+test('parseOsc7 on macOS/Linux: absolute paths, percent-decoding, remote hosts ignored', () => {
+  for (const platform of ['darwin', 'linux']) {
+    const p = (raw) => T.parseOsc7(raw, { platform, hostname: 'mybox.local' });
+    assert.equal(p('file://mybox/home/me/dev'), '/home/me/dev');
+    assert.equal(p('file://mybox.local/Users/me'), '/Users/me');
+    assert.equal(p('file://MYBOX/tmp'), '/tmp', 'host compared case-insensitively');
+    assert.equal(p('file://localhost/tmp'), '/tmp');
+    assert.equal(p('file:///tmp'), '/tmp', 'empty host = local');
+    assert.equal(p('file://mybox//home/x'), '/home/x', 'leading // from the old wrapper is collapsed');
+    assert.equal(p('file://mybox/home/me/My%20Dir/%25x'), '/home/me/My Dir/%x');
+    assert.equal(p('file://mybox/'), '/');
+    assert.equal(p('file://remote-server/home/x'), null, 'ssh session on another machine');
+    assert.equal(p('/no/scheme'), null);
+    assert.equal(p(''), null);
+    assert.equal(p(null), null);
+  }
+  // default hostname = os.hostname()
+  const os = require('os');
+  assert.equal(T.parseOsc7(`file://${os.hostname()}/srv`, { platform: 'linux' }), '/srv');
+});
+
 test('opencode command parsing', () => {
   assert.deepEqual(T.parseOpencodeCommand('opencode'), { mode: 'new', sessionId: null });
   assert.deepEqual(T.parseOpencodeCommand('opencode -c'), { mode: 'continue', sessionId: null });
