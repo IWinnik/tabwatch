@@ -127,3 +127,30 @@ test('detectCodexHomes: default, profiles on disk and from .bashrc, no duplicate
   }
   assert.equal(new Set(norm).size, norm.length);
 });
+
+test('parseShellRc (macOS/Linux): ~/.zshrc and other bash files, zsh `function name {` syntax', () => {
+  const zdir = path.join(H, 'zsh-cfg');
+  write(path.join(zdir, '.zshrc'), [
+    'function cxz {',
+    '  CODEX_HOME="$HOME/.codex-zed" codex "$@"',
+    '}',
+    'function cxzr { cxz resume "$@" }',
+    'zplain() { echo "no codex"; }',
+  ].join('\n'));
+  write(path.join(H, '.bash_aliases'), 'cxa() { CODEX_HOME=~/.codex-aliases codex "$@"; }\n');
+  const files = ['.bashrc', '.bash_profile', '.bash_aliases', path.join(zdir, '.zshrc')];
+  for (const platform of ['darwin', 'linux']) {
+    const m = L.parseShellRc({ files, platform });
+    assert.equal(m.get('cxz'), p('.codex-zed'), platform);
+    assert.equal(m.get('cxzr'), p('.codex-zed'), 'wrapper in zsh syntax');
+    assert.equal(m.get('cxa'), p('.codex-aliases'), '~/.bash_aliases');
+    assert.equal(m.get('codexteam2'), p('.codex-team2'), '~/.bashrc still read');
+    assert.ok(!m.has('zplain'));
+  }
+  // Windows keeps reading only the given files with the historical `name()` syntax
+  const w = L.parseShellRc({ files: [path.join(zdir, '.zshrc')], platform: 'win32' });
+  assert.ok(!w.has('cxz'));
+  assert.deepEqual(L.rcFiles('win32'), ['.bashrc']);
+  assert.ok(L.rcFiles('linux').some((f) => f.endsWith('.zshrc')));
+  assert.equal(L.parseBashrc, L.parseShellRc);
+});

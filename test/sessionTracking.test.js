@@ -132,12 +132,15 @@ test('opencode command parsing', () => {
 });
 
 test('opencode session matching: lazy creation, per-directory, no double assignment', () => {
-  const cwd = 'C:\\dev\\work\\app';
+  // OpenCode reports directories with forward slashes; the tab's cwd is native (backslashes on Windows).
+  const WIN = process.platform === 'win32';
+  const cwd = WIN ? 'C:\\dev\\work\\app' : '/dev/work/app';
+  const D = (p) => (WIN ? 'C:' : '') + p;
   const t0 = 1_000_000;
   const sessions = [
-    { id: 'ses_old', directory: 'C:/dev/work/app', created: t0 - 86400000, updated: t0 + 50000 },
-    { id: 'ses_a', directory: 'C:/dev/work/app', created: t0 + 600000, updated: t0 + 700000 }, // first message 10 min later
-    { id: 'ses_other_dir', directory: 'C:/dev/other', created: t0 + 1000, updated: t0 + 1000 },
+    { id: 'ses_old', directory: D('/dev/work/app'), created: t0 - 86400000, updated: t0 + 50000 },
+    { id: 'ses_a', directory: D('/dev/work/app'), created: t0 + 600000, updated: t0 + 700000 }, // first message 10 min later
+    { id: 'ses_other_dir', directory: D('/dev/other'), created: t0 + 1000, updated: t0 + 1000 },
   ];
   const reqs = [
     { tabId: 'A', cwd, typedAt: t0, mode: 'new' },

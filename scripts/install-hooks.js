@@ -4,7 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { detectCodexHomes, parseBashrc } = require('../src/shared/launchers');
+const { detectCodexHomes, parseShellRc } = require('../src/shared/launchers');
+const { shellQuote, IS_WIN } = require('../src/shared/platform');
 
 const uninstall = process.argv.includes('--uninstall');
 const hookScript = path.resolve(__dirname, '..', 'bin', 'tabwatch-hook.js').replace(/\\/g, '/');
@@ -45,7 +46,7 @@ for (const t of targets) {
   }
 
   cfg.hooks = cfg.hooks || {};
-  const command = `node "${hookScript}" ${t.agent}`;
+  const command = `node ${shellQuote(hookScript)} ${t.agent}`;
 
   for (const ev of t.events) {
     const groups = (cfg.hooks[ev] || [])
@@ -65,7 +66,7 @@ for (const t of targets) {
     if (uninstall) {
       if (ours) { delete cfg.statusLine; console.log('  removed TabWatch status line'); }
     } else if (!cfg.statusLine || ours) {
-      cfg.statusLine = { type: 'command', command: `node "${slScript}"`, padding: 0 };
+      cfg.statusLine = { type: 'command', command: `node ${shellQuote(slScript)}`, padding: 0 };
       console.log('  status line: TabWatch (feeds Claude 5h/7d limits)');
     } else {
       console.log('  status line: you already have your own — left untouched (Claude limit bar will show tokens only)');
@@ -77,8 +78,8 @@ for (const t of targets) {
 }
 
 if (!uninstall) {
-  const fns = [...parseBashrc()].map(([n, h]) => `${n} -> ${h}`);
-  if (fns.length) console.log(`\nDetected Codex launchers in ~/.bashrc: ${fns.join(', ')}`);
+  const fns = [...parseShellRc()].map(([n, h]) => `${n} -> ${h}`);
+  if (fns.length) console.log(`\nDetected Codex launchers in ${IS_WIN ? '~/.bashrc' : 'your shell rc files'}: ${fns.join(', ')}`);
   console.log('\nCodex: in EVERY profile (codex, codexw, ...) run /hooks once and trust the TabWatch hooks,');
   console.log('otherwise Codex will skip them. Claude Code needs no extra step.');
 }

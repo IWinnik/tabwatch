@@ -1,16 +1,23 @@
 // Detects which terminal AI agents are installed, to seed the "Agents" list in Settings.
-// Sources: PATH (where.exe) and Codex profile launchers defined in ~/.bashrc (e.g. codexw).
+// Sources: PATH (where.exe on Windows, `command -v` elsewhere) and Codex profile launchers defined
+// in the shell rc files (e.g. codexw in ~/.bashrc or ~/.zshrc).
 const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { parseBashrc } = require('../shared/launchers');
+const { parseShellRc: parseBashrc } = require('../shared/launchers');
 
 const KINDS = ['claude', 'codex', 'opencode', 'gemini', 'other'];
 
 function onPath(cmd) {
   return new Promise((resolve) => {
-    execFile('where.exe', [cmd], { windowsHide: true, timeout: 4000 }, (err, out) => resolve(!err && !!String(out).trim()));
+    if (process.platform === 'win32') {
+      execFile('where.exe', [cmd], { windowsHide: true, timeout: 4000 }, (err, out) => resolve(!err && !!String(out).trim()));
+      return;
+    }
+    if (!/^[\w.-]+$/.test(cmd)) { resolve(false); return; }
+    // login shell: picks up PATH entries from ~/.profile etc. (Homebrew, nvm, ~/.local/bin)
+    execFile('/bin/sh', ['-lc', `command -v ${cmd}`], { timeout: 4000 }, (err, out) => resolve(!err && !!String(out).trim()));
   });
 }
 

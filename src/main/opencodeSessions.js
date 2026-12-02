@@ -15,9 +15,10 @@ let busy = false;
 
 function listSessions(limit = 40) {
   return new Promise((resolve) => {
-    // shell: true so an npm-installed opencode.cmd works as well as the .exe shim
+    // Windows: shell: true so an npm-installed opencode.cmd works as well as the .exe shim.
+    // macOS/Linux: run the binary directly (found on PATH).
     execFile('opencode', ['session', 'list', '--format', 'json', '-n', String(limit)],
-      { shell: true, windowsHide: true, timeout: 20000, maxBuffer: 4 * 1024 * 1024 }, (err, out) => {
+      { shell: process.platform === 'win32', windowsHide: true, timeout: 20000, maxBuffer: 4 * 1024 * 1024 }, (err, out) => {
         if (err && !out) return resolve([]);
         try {
           const s = String(out);
