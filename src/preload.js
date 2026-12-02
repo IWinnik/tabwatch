@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('tabwatch', {
   devtools: () => ipcRenderer.send('devtools'),
   clipRead: () => ipcRenderer.invoke('clip:read'),
   clipWrite: (t) => ipcRenderer.send('clip:write', t),
+  clipReadSelection: () => ipcRenderer.invoke('clip:readSelection'),
+  clipWriteSelection: (t) => ipcRenderer.send('clip:writeSelection', t),
   searchSessions: (q) => ipcRenderer.invoke('sessions:search', String(q || '')),
   openSession: (item) => ipcRenderer.send('sessions:open', item),
   getUsage: () => ipcRenderer.invoke('usage:get'),
@@ -62,4 +64,5 @@ contextBridge.exposeInMainWorld('tabwatch', {
   onNotifyClick: on('notify:click'),
   onClosedChanged: on('closed:changed'),
   onNotice: on('notice'),
+  onFullscreen: on('window:fullscreen'),
 });

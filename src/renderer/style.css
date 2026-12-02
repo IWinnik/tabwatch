@@ -634,3 +634,8 @@ html[data-ui="hc"] .th-card { border-radius: 6px; outline-color: var(--hc-dim-bo
 html[data-ui="hc"] .th-card:hover { outline-color: var(--hc-active); }
 html[data-ui="hc"] .th-card.on { border-color: var(--hc-active); outline-color: transparent; }
 html[data-ui="hc"] .th-name { border-top: 1px solid var(--hc-dim-border); }
+
+/* ---------- macOS: the traffic lights (titleBarStyle hiddenInset) sit at the left of the title bar ---------- */
+html[data-platform="darwin"] #titlebar { padding-left: 80px; padding-right: 8px; }
+html[data-platform="darwin"].fullscreen #titlebar { padding-left: 8px; }
+html[data-platform="darwin"] #tb-overlay-space { display: none; }

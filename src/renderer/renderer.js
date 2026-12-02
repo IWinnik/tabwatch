@@ -329,6 +329,7 @@
     state.orphanData.delete(paneId);
   });
   api.onNotice((msg) => ST.toast(String(msg || ''), null, 5000));
+  if (api.onFullscreen) api.onFullscreen((on) => ST.toggle(document.documentElement, 'fullscreen', !!on));
   api.onClosedChanged((list, justClosed) => {
     state.closed = Array.isArray(list) ? list : [];
     const c = state.closed[0];
@@ -402,6 +403,7 @@
     let st = {};
     try { st = (await api.init()) || {}; } catch (e) { ST.report('[init] ' + (e && e.message)); }
     Object.assign(state.settings, st.settings || {});
+    if (st.fullscreen) ST.toggle(document.documentElement, 'fullscreen', true);
     ST.applyUiTheme();
     ST.applyTheme();
     // After a window reload/crash: repaint terminals from main's replay buffer. Anything that

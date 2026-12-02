@@ -910,7 +910,10 @@ ipcMain.handle('init', () => {
       }
     }, 600);
   }
-  return { tabs: tabs.map(snapshot), activeTabId, pending: pendingSummary(), settings: settings.get(), replay: rep };
+  return {
+    tabs: tabs.map(snapshot), activeTabId, pending: pendingSummary(), settings: settings.get(), replay: rep,
+    platform: process.platform, fullscreen: !!(win && !win.isDestroyed() && win.isFullScreen()),
+  };
 });
 ipcMain.on('window:reload', () => { if (win && !win.isDestroyed()) { logLine('renderer reload requested'); win.webContents.reload(); } });
 ipcMain.on('tab:new', (e, o) => { newTab(o && typeof o === 'object' ? o : {}).catch((err) => console.error('[tabwatch] tab:new', err)); });
@@ -1004,6 +1007,9 @@ ipcMain.handle('sessions:export', () => exportSessions('manual'));
 ipcMain.on('sessions:openFolder', () => { fs.mkdirSync(SNAP_DIR, { recursive: true }); shell.openPath(SNAP_DIR); });
 ipcMain.on('devtools', () => win && win.webContents.toggleDevTools());
 ipcMain.handle('clip:read', () => clipboard.readText());
+// Linux PRIMARY selection (select = copy, middle click = paste), like other Linux terminals.
+ipcMain.handle('clip:readSelection', () => (PL.IS_LINUX ? clipboard.readText('selection') : ''));
+ipcMain.on('clip:writeSelection', (e, text) => { if (PL.IS_LINUX) clipboard.writeText(String(text || ''), 'selection'); });
 ipcMain.on('clip:write', (e, text) => clipboard.writeText(String(text || '')));
 ipcMain.on('log', (e, msg) => console.error('[renderer]', String(msg).slice(0, 4000)));
 ipcMain.on('shell:openExternal', (e, url) => {
@@ -1037,6 +1043,9 @@ ipcMain.on('badge:set', (e, count, png) => {
   if (!win || win.isDestroyed()) return;
   try {
     const n = Number(count) || 0;
+    // macOS: number on the Dock icon. Linux: launcher badge count (Unity / KDE / GNOME extensions).
+    if (PL.IS_MAC) { if (app.dock) app.dock.setBadge(n > 0 ? String(n) : ''); return; }
+    if (!PL.IS_WIN) { app.setBadgeCount(n > 0 ? n : 0); return; }
     if (n > 0 && typeof png === 'string' && png.startsWith('data:image/')) {
       win.setOverlayIcon(nativeImage.createFromDataURL(png), `${n} waiting`);
     } else {
@@ -1075,20 +1084,36 @@ if (!app.requestSingleInstanceLock()) {
     });
     loadPrevious();
     watchTabFiles();
-    Menu.setApplicationMenu(null);
+    if (PL.IS_MAC) {
+      // macOS always shows a menu bar; the Edit roles also make Cmd+C/V/A work in text fields.
+      // No Window > Close (Cmd+W) on purpose: in a terminal Cmd+W must never close the whole window.
+      Menu.setApplicationMenu(Menu.buildFromTemplate([
+        { role: 'appMenu' },
+        { role: 'editMenu' },
+        { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'front' }] },
+      ]));
+      try { if (app.dock) app.dock.setIcon(nativeImage.createFromPath(path.join(__dirname, '..', '..', 'assets', 'icon.png'))); } catch {}
+    } else {
+      Menu.setApplicationMenu(null);
+    }
 
     const mica = micaSupported();
     const { maximized: wasMax, fullscreen: wasFull, ...bounds } = windowState.load(screen);
+    const iconFile = path.join(__dirname, '..', '..', 'assets', PL.IS_WIN ? 'icon.ico' : 'icon.png');
     win = new BrowserWindow({
       ...bounds,
       show: false, // shown once maximize/fullscreen is applied, so the window doesn't jump
       minWidth: 600,
       minHeight: 400,
-      ...(fs.existsSync(path.join(__dirname, '..', '..', 'assets', 'icon.ico'))
-        ? { icon: path.join(__dirname, '..', '..', 'assets', 'icon.ico') } : {}),
-      frame: false,
-      titleBarStyle: 'hidden',
-      titleBarOverlay: { color: '#00000000', symbolColor: '#cdd6f4', height: 36 },
+      ...(!PL.IS_MAC && fs.existsSync(iconFile) ? { icon: iconFile } : {}),
+      ...(PL.IS_MAC
+        // traffic lights inset into our 36 px title bar; the renderer leaves room for them (style.css)
+        ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 11 } }
+        : {
+          frame: false,
+          titleBarStyle: 'hidden',
+          titleBarOverlay: { color: '#00000000', symbolColor: '#cdd6f4', height: 36 },
+        }),
       ...(mica ? { backgroundMaterial: 'mica', backgroundColor: '#00000000' } : { backgroundColor: '#1e1e2e' }),
       title: 'TabWatch',
       autoHideMenuBar: true,
@@ -1104,6 +1129,11 @@ if (!app.requestSingleInstanceLock()) {
     win.show();
     windowState.track(win);
     win.on('focus', () => win.flashFrame(false));
+    if (PL.IS_MAC) {
+      // In full screen the traffic lights are hidden, so the title bar doesn't need to make room for them.
+      win.on('enter-full-screen', () => send('window:fullscreen', true));
+      win.on('leave-full-screen', () => send('window:fullscreen', false));
+    }
     win.on('close', () => { quitting = true; saveNow(); quitSnapshot(); });
     // The terminals (PTYs) live in this process, so a crashed or frozen window is just reloaded:
     // sessions keep running and the replay buffer repaints them.
