@@ -43,10 +43,10 @@ test('readJson returns fallback for missing or corrupt files', () => {
 test('normPath unifies Windows, MSYS and backslash paths', () => {
   const want = 'c:/users/x';
   for (const p of ['C:/Users/X', '/c/Users/X', 'C:\\Users\\X', 'C:\\Users\\X\\', '  c:/users/x//  ']) {
-    assert.equal(P.normPath(p), want, p);
+    assert.equal(P.normPath(p, 'win32'), want, p);
   }
-  assert.equal(P.normPath('/c'), 'c:');
-  assert.equal(P.normPath('/cygdrive'), '/cygdrive');
+  assert.equal(P.normPath('/c', 'win32'), 'c:');
+  assert.equal(P.normPath('/cygdrive', 'win32'), '/cygdrive');
   assert.equal(P.normPath(''), '');
   assert.equal(P.normPath(null), '');
   assert.equal(P.normPath(undefined), '');

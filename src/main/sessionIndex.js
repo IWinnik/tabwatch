@@ -144,7 +144,7 @@ async function threadTitles(home) {
 async function scan() {
   const candidates = [];
   const titlesByHome = new Map();
-  const root = path.join(process.env.USERPROFILE || os.homedir(), '.claude', 'projects');
+  const root = path.join(os.homedir(), '.claude', 'projects');
   await mapLimit(await entries(root), async project => {
     if (!project.isDirectory()) return;
     const dir = path.join(root, project.name);

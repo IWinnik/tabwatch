@@ -7,6 +7,7 @@ const on = (ch) => (fn) => {
 };
 
 contextBridge.exposeInMainWorld('tabwatch', {
+  platform: process.platform,
   // renderer -> main
   init: () => ipcRenderer.invoke('init'),
   newTab: (o) => ipcRenderer.send('tab:new', o || {}),

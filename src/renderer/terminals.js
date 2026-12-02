@@ -154,7 +154,10 @@
       const files = e.dataTransfer ? [...e.dataTransfer.files] : [];
       if (!files.length) return;
       e.preventDefault();
-      const paths = files.map((f) => api.pathForFile(f)).filter(Boolean).map((x) => (/[\s'"()&;]/.test(x) ? `"${x}"` : x));
+      const quote = ST.IS_WIN
+        ? (x) => (/[\s'"()&;]/.test(x) ? `"${x}"` : x)
+        : (x) => (/[^\w@%+=:,./-]/.test(x) ? ST.shellQuote(x) : x);
+      const paths = files.map((f) => api.pathForFile(f)).filter(Boolean).map(quote);
       if (paths.length) { term.paste(paths.join(' ')); term.focus(); }
     });
 

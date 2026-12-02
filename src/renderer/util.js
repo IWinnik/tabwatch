@@ -5,6 +5,23 @@ window.ST = window.ST || {};
   const api = window.tabwatch;
   ST.api = api;
 
+  // ---------- platform ----------
+  // From the preload (process.platform); unknown counts as Windows, the historical behaviour.
+  ST.platform = (api && api.platform) || 'win32';
+  ST.IS_WIN = ST.platform === 'win32';
+  ST.IS_MAC = ST.platform === 'darwin';
+  ST.IS_LINUX = ST.platform === 'linux';
+  document.documentElement.dataset.platform = ST.platform;
+  // Same as src/shared/platform.js: MSYS paths + double quotes for Git Bash, plain + single quotes on POSIX.
+  ST.toShellPath = (p) => {
+    const s0 = String(p || '');
+    if (!ST.IS_WIN) return s0;
+    const s = s0.replace(/\\/g, '/');
+    const m = s.match(/^([A-Za-z]):\/(.*)$/);
+    return m ? `/${m[1].toLowerCase()}/${m[2]}` : s;
+  };
+  ST.shellQuote = (s) => (ST.IS_WIN ? `"${s}"` : `'${String(s).replace(/'/g, `'\\''`)}'`);
+
   ST.CTX_HIGH = 70;
   ST.URGENT_MS = 5 * 60 * 1000;
   ST.PALETTE = ['#f5c2e7', '#cba6f7', '#f38ba8', '#fab387', '#f9e2af', '#a6e3a1', '#94e2d5', '#89dceb', '#89b4fa', '#b4befe'];
@@ -260,17 +277,13 @@ window.ST = window.ST || {};
   ST.icon = (name) => ST.h('span', { class: 'mi-wrap', html: ST.ICONS[name] || '' });
 
   // ---------- komenda resume ----------
-  const toMsys = (p) => {
-    const s = String(p || '').replace(/\\/g, '/');
-    const m = s.match(/^([A-Za-z]):\/(.*)$/);
-    return m ? `/${m[1].toLowerCase()}/${m[2]}` : s;
-  };
+  const q = (p) => ST.shellQuote(ST.toShellPath(p));
   ST.resumeCommand = (d) => {
     if (!d || !d.sessionId) return null;
-    const cd = d.agentCwd || d.cwd ? `cd "${toMsys(d.agentCwd || d.cwd)}" && ` : '';
+    const cd = d.agentCwd || d.cwd ? `cd ${q(d.agentCwd || d.cwd)} && ` : '';
     if (ST.agentKind(d) === 'claude') return `${cd}claude --resume ${d.sessionId}`;
     if (ST.agentKind(d) === 'codex') {
-      const home = d.codexHome && !/[\\/]\.codex[\\/]?$/.test(d.codexHome) ? `CODEX_HOME="${toMsys(d.codexHome)}" ` : '';
+      const home = d.codexHome && !/[\\/]\.codex[\\/]?$/.test(d.codexHome) ? `CODEX_HOME=${q(d.codexHome)} ` : '';
       return `${cd}${home}codex resume ${d.sessionId}`;
     }
     if (ST.agentKind(d) === 'opencode') return `${cd}opencode --session ${d.sessionId}`;

@@ -19,6 +19,8 @@ function git(dir, args, { timeout = 4000, maxBuffer = 4 * 1024 * 1024 } = {}) {
 }
 
 const EMPTY = { repo: null, branch: null, isWorktree: false, dirty: null };
+// Path comparison: case-insensitive on Windows and macOS, case-sensitive on Linux.
+const fold = (s) => (process.platform === 'linux' ? s : s.toLowerCase());
 const dirOk = (d) => { try { return !!d && fs.statSync(d).isDirectory(); } catch { return false; } };
 
 async function load(dir) {
@@ -29,7 +31,7 @@ async function load(dir) {
   if (!top) return { ...EMPTY };
   const gd = path.resolve(dir, gitDir || '.git');
   const cd = path.resolve(dir, commonDir || gitDir || '.git');
-  const isWorktree = path.normalize(gd).toLowerCase() !== path.normalize(cd).toLowerCase();
+  const isWorktree = fold(path.normalize(gd)) !== fold(path.normalize(cd));
   // In a linked worktree the repo name is the main repo (dir above the common .git), not the worktree dir.
   const repo = isWorktree && path.basename(cd).toLowerCase() === '.git' ? path.basename(path.dirname(cd)) : path.basename(top);
 
@@ -51,7 +53,7 @@ async function load(dir) {
 
 // { repo, branch, isWorktree, dirty }; force=true omija cache.
 function getGitInfo(dir, force = false) {
-  const key = String(dir || '').toLowerCase();
+  const key = fold(String(dir || ''));
   const c = cache.get(key);
   if (!force && c && Date.now() - c.at < CACHE_MS) return c.promise;
   const promise = load(dir).catch(() => ({ ...EMPTY }));
@@ -60,7 +62,7 @@ function getGitInfo(dir, force = false) {
   return promise;
 }
 
-function invalidate(dir) { cache.delete(String(dir || '').toLowerCase()); }
+function invalidate(dir) { cache.delete(fold(String(dir || ''))); }
 
 // git worktree add <repoParent>/<repo>.wt/<branch> [-b <branch>]; returns the worktree path.
 async function createWorktree(repoDir, branch) {

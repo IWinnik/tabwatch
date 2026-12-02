@@ -41,7 +41,7 @@ async function claudeUsage(now) {
   const result = { tokens5h: 0, tokens7d: 0, cost5hUsd: null, sessions5h: 0 };
   const seen = new Set();
   const active = new Set();
-  const root = path.join(process.env.USERPROFILE || os.homedir(), '.claude', 'projects');
+  const root = path.join(os.homedir(), '.claude', 'projects');
   const files = await filesUnder(root, name => name.endsWith('.jsonl'));
   await mapLimit(files, async file => {
     let input, lines;

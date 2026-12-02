@@ -263,8 +263,38 @@ function scanOsc7(carry, chunk) {
   return { payloads, carry: next };
 }
 
+// OSC 7 payload (`file://host/path`) -> the tab's directory as a native path, or null.
+// win32 (Git Bash): `file://host/C:/x` or `file://host/c/x` -> "C:\\x" (historical behaviour, host ignored).
+// POSIX: `file://host/home/x` -> "/home/x" (percent-decoded; a leading "//" from older wrappers is
+// collapsed). A payload from another machine (e.g. an ssh session's shell) is ignored.
+function parseOsc7(raw, { platform = process.platform, hostname = null } = {}) {
+  if (platform === 'win32') {
+    let s = String(raw || '').replace(/^file:\/\/[^/]*\//, '');
+    try { s = decodeURIComponent(s); } catch {}
+    if (/^[A-Za-z]:\//.test(s)) return s.replace(/\//g, '\\');
+    if (/^\/[A-Za-z]\//.test(s)) return `${s[1].toUpperCase()}:${s.slice(2)}`.replace(/\//g, '\\');
+    return null;
+  }
+  const m = String(raw || '').match(/^file:\/\/([^/]*)(\/.*)$/);
+  if (!m) return null;
+  if (!isLocalHost(m[1], hostname)) return null;
+  let s = m[2];
+  try { s = decodeURIComponent(s); } catch {}
+  s = s.replace(/^\/{2,}/, '/');
+  return s.startsWith('/') ? s : null;
+}
+
+function isLocalHost(host, hostname) {
+  const h = String(host || '').toLowerCase();
+  if (!h || h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
+  const me = String(hostname || require('os').hostname() || '').toLowerCase();
+  if (!me) return true;
+  const short = (x) => x.split('.')[0];
+  return h === me || short(h) === short(me);
+}
+
 module.exports = {
-  scanOsc7,
+  scanOsc7, parseOsc7,
   HISTORY_MAX, SAFE_ID, resumeCommand, sessionRecord, retireSession, cleanRecord, cleanHistory,
   rolloutNameTime, readFirstLine, readRolloutMeta, listRollouts, assignSessions, assignOpencodeSessions,
   parseOpencodeCommand, MATCH_EARLY_MS, MATCH_WINDOW_MS,

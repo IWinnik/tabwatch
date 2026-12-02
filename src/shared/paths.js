@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { normPath: platformNormPath } = require('./platform');
 
 const STATE_DIR = process.env.TABWATCH_STATE_DIR || path.join(os.homedir(), '.tabwatch');
 const TABS_DIR = path.join(STATE_DIR, 'tabs');
@@ -47,13 +48,10 @@ function tabFile(tabId) {
   return path.join(TABS_DIR, `${tabId}.json`);
 }
 
-// Normalize Windows/MSYS paths for comparison: "C:/Users/X", "/c/Users/X", "C:\\Users\\X" -> "c:/users/x"
-function normPath(p) {
-  if (!p) return '';
-  let s = String(p).trim().replace(/\\/g, '/');
-  const m = s.match(/^\/([a-zA-Z])(\/|$)/);
-  if (m) s = `${m[1]}:/${s.slice(3)}`;
-  return s.replace(/\/+$/, '').toLowerCase();
+// Normalize paths for comparison (see platform.normPath): on Windows "C:/Users/X", "/c/Users/X",
+// "C:\Users\X" -> "c:/users/x"; lowercase on macOS; unchanged case on Linux.
+function normPath(p, platform) {
+  return platformNormPath(p, platform);
 }
 
 module.exports = { STATE_DIR, TABS_DIR, STATE_FILE, ensureDirs, readJson, writeJsonAtomic, tabFile, normPath };

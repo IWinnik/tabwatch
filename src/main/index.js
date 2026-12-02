@@ -6,6 +6,7 @@ const os = require('os');
 const crypto = require('crypto');
 const pty = require('node-pty');
 const P = require('../shared/paths');
+const PL = require('../shared/platform');
 const codexWatcher = require('./codexWatcher');
 const rolloutStatus = require('./rolloutStatus');
 const sessionTitles = require('./sessionTitles');
@@ -77,18 +78,11 @@ const splitPaneId = (tabId) => tabId + SPLIT_SUFFIX;
 const tabIdOfPane = (paneId) => String(paneId || '').replace(/#2$/, '');
 const isSplitPane = (paneId) => String(paneId || '').endsWith(SPLIT_SUFFIX);
 
-function toMsys(p) {
-  const s = p.replace(/\\/g, '/');
-  const m = s.match(/^([A-Za-z]):\/(.*)$/);
-  return m ? `/${m[1].toLowerCase()}/${m[2]}` : s;
-}
-
-function parseOsc7(raw) {
-  let s = String(raw || '').replace(/^file:\/\/[^/]*\//, '');
-  try { s = decodeURIComponent(s); } catch {}
-  if (/^[A-Za-z]:\//.test(s)) return s.replace(/\//g, '\\');
-  if (/^\/[A-Za-z]\//.test(s)) return `${s[1].toUpperCase()}:${s.slice(2)}`.replace(/\//g, '\\');
-  return null;
+// `cd <dir>` argument for the tab's shell: MSYS path in double quotes on Windows (as before),
+// single-quoted on macOS/Linux.
+function cdArg(p) {
+  if (!p) return PL.IS_WIN ? '"~"' : '~';
+  return PL.shellQuote(PL.toShellPath(p));
 }
 
 function autoColor(t) {
@@ -176,7 +170,7 @@ function shellEnv(tabId) {
 }
 
 function spawnPane(paneId, { cwd, cols, rows, tabEnvId }) {
-  const proc = pty.spawn(GIT_BASH, ['--rcfile', toMsys(WRAPPER), '-i'], {
+  const proc = pty.spawn(GIT_BASH, ['--rcfile', PL.toShellPath(WRAPPER), '-i'], {
     name: 'xterm-256color',
     cols: cols || 120,
     rows: rows || 30,
@@ -314,7 +308,7 @@ function createTab(opts = {}) {
   touchStatus(t);
   try { fs.unlinkSync(P.tabFile(t.tabId)); } catch {}
 
-  const startCwd = [t.resume && t.agentCwd, t.cwd, process.env.USERPROFILE].find(dirOk) || process.cwd();
+  const startCwd = [t.resume && t.agentCwd, t.cwd, PL.home()].find(dirOk) || process.cwd();
   if (!dirOk(t.cwd)) t.cwd = startCwd;
 
   const proc = spawnPane(t.tabId, { cwd: startCwd, cols: opts.cols, rows: opts.rows, tabEnvId: t.tabId });
@@ -342,7 +336,7 @@ function createTab(opts = {}) {
 function addSplit(t, { cols, rows } = {}) {
   const paneId = splitPaneId(t.tabId);
   if (ptys.has(paneId)) return;
-  const cwd = [t.cwd, t.agentCwd, process.env.USERPROFILE].find(dirOk) || process.cwd();
+  const cwd = [t.cwd, t.agentCwd, PL.home()].find(dirOk) || process.cwd();
   const proc = spawnPane(paneId, { cwd, cols, rows, tabEnvId: null });
   proc.onExit((e) => {
     debug('pty exit', paneId, e);
@@ -437,7 +431,7 @@ function runStartCommand(t) {
     t.resume = null;
     const cmd = tracking.resumeCommand(r, { codexResume: codexResumeCommand });
     if (!cmd) { t.status = null; update(t); return; }
-    if (p) p.write(KILL_LINE + (r.cd ? `cd "${toMsysPath(r.cd)}" && ` : '') + cmd + '\r');
+    if (p) p.write(KILL_LINE + (r.cd ? `cd ${cdArg(r.cd)} && ` : '') + cmd + '\r');
     t.agentStartedAt = Date.now();
     // OpenCode has no hooks: neutral status; capture the ID if it was resumed with --continue.
     t.status = r.agent === 'opencode' ? null : 'idle';
@@ -455,7 +449,7 @@ function onPrompt(paneId, raw) {
   if (isSplitPane(paneId)) return; // the second pane doesn't track agents
   const t = find(paneId);
   if (!t) return;
-  const cwd = parseOsc7(raw);
+  const cwd = tracking.parseOsc7(raw);
   const cwdChanged = cwd && cwd !== t.cwd;
   if (cwd) t.cwd = cwd;
   t.atPrompt = true;
@@ -773,12 +767,12 @@ function exportSessions(reason = 'manual') {
   ];
   for (const s of list) {
     lines.push(`# ${s.label}${s.branch ? ` [${s.branch}]` : ''}`);
-    lines.push(s.resume ? `cd "${toMsysPath(s.cwd)}" && ${s.resume}` : `#   (no session to resume${s.cwd ? `, cwd: ${s.cwd}` : ''})`);
+    lines.push(s.resume ? `cd ${cdArg(s.cwd)} && ${s.resume}` : `#   (no session to resume${s.cwd ? `, cwd: ${s.cwd}` : ''})`);
     for (const e of s.ended) {
       if (!e.resume) continue;
       const when = e.endedAt ? new Date(e.endedAt).toLocaleString() : '?';
       const title = e.title ? ` — ${String(e.title).replace(/\s+/g, ' ').slice(0, 80)}` : '';
-      lines.push(`#   ended ${when}${title}: cd "${toMsysPath(e.cwd)}" && ${e.resume}`);
+      lines.push(`#   ended ${when}${title}: cd ${cdArg(e.cwd)} && ${e.resume}`);
     }
     lines.push('');
   }
@@ -797,12 +791,6 @@ function exportSessions(reason = 'manual') {
     console.error('[tabwatch] export sessions failed', e);
     return { count: 0, total: list.length, file: null, error: String(e.message || e) };
   }
-}
-
-function toMsysPath(p) {
-  if (!p) return '~';
-  const m = /^([A-Za-z]):[\\/](.*)$/.exec(p);
-  return m ? `/${m[1].toLowerCase()}/${m[2].replace(/\\/g, '/')}` : p.replace(/\\/g, '/');
 }
 
 let quitSnapped = false;

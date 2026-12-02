@@ -8,7 +8,9 @@ const path = require('path');
 const { normPath } = require('../src/shared/paths');
 
 const H = sb.home;
-const msysHome = '/' + H[0].toLowerCase() + H.slice(2).replace(/\\/g, '/');
+const WIN = process.platform === 'win32';
+// How the home dir is written inside a shell rc file: MSYS "/c/Users/x" in Git Bash, as-is on POSIX.
+const msysHome = WIN ? '/' + H[0].toLowerCase() + H.slice(2).replace(/\\/g, '/') : H;
 
 write(path.join(H, '.bashrc'), [
   '# Codex profiles',
@@ -88,8 +90,9 @@ test('codexResumeCommand: default home and named profiles', () => {
   assert.equal(L.codexResumeCommand(undefined, 'abc'), 'codex resume abc');
   // main function preferred over the wrapper codexteam2r
   assert.equal(L.codexResumeCommand(p('.codex-team2'), 'id1'), 'codexteam2 resume id1');
-  // home given in another spelling (MSYS, trailing slash, different case)
-  assert.equal(L.codexResumeCommand(msysHome.toUpperCase() + '/.codex-team2/', 'id1'), 'codexteam2 resume id1');
+  // home given in another spelling (MSYS, trailing slash, different case where the FS folds case)
+  if (process.platform !== 'linux') assert.equal(L.codexResumeCommand(msysHome.toUpperCase() + '/.codex-team2/', 'id1'), 'codexteam2 resume id1');
+  assert.equal(L.codexResumeCommand(msysHome + '/.codex-team2/', 'id1'), 'codexteam2 resume id1');
   assert.equal(L.codexResumeCommand(p('.codex-work'), 'id2'), 'codexw resume id2');
 });
 
