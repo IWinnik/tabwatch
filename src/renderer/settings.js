@@ -4,8 +4,9 @@
   const { api, h } = ST;
   const KINDS = [['claude', 'Claude'], ['codex', 'Codex'], ['opencode', 'OpenCode'], ['gemini', 'Gemini'], ['other', 'Other']];
   const FONT_CANDIDATES = ['JetBrains Mono', 'Cascadia Code', 'Cascadia Mono', 'CaskaydiaCove Nerd Font', 'Fira Code', 'Hack',
-    'Source Code Pro', 'IBM Plex Mono', 'Iosevka', 'MesloLGS NF', 'Ubuntu Mono', 'Roboto Mono', 'Inconsolata', 'Consolas', 'Lucida Console', 'Courier New'];
-  const FALLBACK = 'Cascadia Mono, Consolas, monospace';
+    'Source Code Pro', 'IBM Plex Mono', 'Iosevka', 'MesloLGS NF', 'Ubuntu Mono', 'Roboto Mono', 'Inconsolata', 'Consolas', 'Lucida Console', 'Courier New',
+    ...(ST.IS_WIN ? [] : ['SF Mono', 'Menlo', 'Monaco', 'DejaVu Sans Mono', 'Liberation Mono', 'Noto Sans Mono'])];
+  const FALLBACK = ST.FONT_FALLBACK;
   let root = null;
   let section = 'appearance';
   let fontsCache = null;
@@ -102,7 +103,7 @@
       h('h3', { text: 'Font' }),
       row('Font family', fonts.length ? `${fonts.length} monospace fonts found on this PC` : null,
         h('div', { class: 'set-stack' }, selectCtl(curFont, fontOpts, (v) => set('fontFamily', `"${v}", ${FALLBACK}`)), custom)),
-      row('Font size', 'Ctrl+= / Ctrl+- / Ctrl+0 also work in the terminal', h('div', { class: 'set-inline' }, size, sizeVal)),
+      row('Font size', ST.kbd('Ctrl+= / Ctrl+- / Ctrl+0 also work in the terminal'), h('div', { class: 'set-inline' }, size, sizeVal)),
       row('Line height', null, h('div', { class: 'set-inline' }, lh, lhVal)),
       h('h3', { text: 'Cursor' }),
       row('Style', null, segCtl('cursorStyle', [['bar', 'Bar'], ['block', 'Block'], ['underline', 'Underline']])),

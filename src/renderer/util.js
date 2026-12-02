@@ -21,13 +21,27 @@ window.ST = window.ST || {};
     return m ? `/${m[1].toLowerCase()}/${m[2]}` : s;
   };
   ST.shellQuote = (s) => (ST.IS_WIN ? `"${s}"` : `'${String(s).replace(/'/g, `'\\''`)}'`);
+  // App shortcuts use Cmd on macOS (a real Ctrl+key goes to the terminal there), Ctrl elsewhere.
+  ST.mod = (e) => (ST.IS_MAC ? !!e.metaKey : !!e.ctrlKey);
+  // Shortcut hint for display: "Ctrl+Shift+P" -> "⇧⌘P" on macOS, unchanged elsewhere.
+  ST.kbd = (s) => {
+    if (!ST.IS_MAC || !s) return s;
+    return String(s).replace(/\b(?:(?:Ctrl|Shift|Alt)\+)+(?=\S)/g, (mods) => {
+      const has = (m) => mods.includes(m + '+');
+      return (has('Alt') ? '⌥' : '') + (has('Shift') ? '⇧' : '') + (has('Ctrl') ? '⌘' : '');
+    });
+  };
+  // Tab switching by number: Cmd+1…9 on macOS (Option+digit stays with the terminal), Alt+1…9 elsewhere.
+  ST.tabKeyHint = (n) => (ST.IS_MAC ? `⌘${n}` : `Alt+${n}`);
+  // Terminal font fallbacks per platform.
+  ST.FONT_FALLBACK = ST.IS_MAC ? '"SF Mono", Menlo, monospace' : ST.IS_LINUX ? '"DejaVu Sans Mono", "Ubuntu Mono", monospace' : 'Cascadia Mono, Consolas, monospace';
 
   ST.CTX_HIGH = 70;
   ST.URGENT_MS = 5 * 60 * 1000;
   ST.PALETTE = ['#f5c2e7', '#cba6f7', '#f38ba8', '#fab387', '#f9e2af', '#a6e3a1', '#94e2d5', '#89dceb', '#89b4fa', '#b4befe'];
   ST.DEFAULT_SETTINGS = {
     theme: 'catppuccin-mocha',
-    fontFamily: 'JetBrains Mono, Cascadia Mono, Consolas, monospace',
+    fontFamily: `JetBrains Mono, ${ST.FONT_FALLBACK}`,
     fontSize: 14,
     sidebarWidth: 280,
     sidebarCollapsed: false,
@@ -35,7 +49,7 @@ window.ST = window.ST || {};
     sound: true,
     terminalTheme: 'vscode-hc',
     uiTheme: 'high-contrast', // app chrome: 'high-contrast' | 'catppuccin'
-    rightClick: 'copy-paste', // 'menu' | 'copy-paste' (Windows Terminal style)
+    rightClick: ST.IS_MAC ? 'menu' : 'copy-paste', // 'menu' | 'copy-paste' (Windows Terminal style)
     copyOnSelect: false,
     lineHeight: 1.12,
     cursorStyle: 'bar',

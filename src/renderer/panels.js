@@ -46,7 +46,7 @@
       }
       const ic = it.iconEl ? it.iconEl() : it.iconHtml ? h('span', { class: 'agent-ic', html: it.iconHtml }) : it.icon ? ST.icon(it.icon) : h('span', { class: 'mi-wrap' });
       const row = h('div', { class: 'menu-item' + (it.danger ? ' danger' : '') + (it.disabled ? ' disabled' : ''), role: 'menuitem' },
-        ic, h('span', { class: 'menu-text', text: it.label }), it.hint ? h('kbd', { text: it.hint }) : null);
+        ic, h('span', { class: 'menu-text', text: it.label }), it.hint ? h('kbd', { text: ST.kbd(it.hint) }) : null);
       row.addEventListener('click', () => {
         if (it.disabled) return;
         closeMenu();
@@ -116,11 +116,11 @@
       const btn = document.createElement('button');
       btn.className = 'toast-btn';
       btn.textContent = action.label;
-      if (action.hint) btn.title = action.hint;
+      if (action.hint) btn.title = ST.kbd(action.hint);
       btn.addEventListener('mousedown', (e) => e.preventDefault()); // keep terminal focus
       btn.addEventListener('click', () => { el.classList.remove('show'); action.run(); });
       el.appendChild(btn);
-      if (action.hint) { const k = document.createElement('kbd'); k.textContent = action.hint; el.appendChild(k); }
+      if (action.hint) { const k = document.createElement('kbd'); k.textContent = ST.kbd(action.hint); el.appendChild(k); }
     }
     el.classList.add('show');
     clearTimeout(toastTimer);
@@ -253,7 +253,7 @@
       if (e.key === 'Escape') { e.preventDefault(); ST.closeFind(); }
       else if (e.key === 'Enter') { e.preventDefault(); doFind(e.shiftKey ? -1 : 1); }
       else if (e.key === 'F3') { e.preventDefault(); doFind(e.shiftKey ? -1 : 1); }
-      else if (e.ctrlKey && e.code === 'KeyF') { e.preventDefault(); input.select(); }
+      else if (ST.mod(e) && e.code === 'KeyF') { e.preventDefault(); input.select(); }
     });
     root.querySelector('.find-prev').addEventListener('click', () => doFind(-1));
     root.querySelector('.find-next').addEventListener('click', () => doFind(1));
@@ -288,7 +288,7 @@
       }
       card.appendChild(h('div', { class: 'wl-section' },
         h('div', { class: 'wl-actions' },
-          h('button', { class: 'btn primary', onclick: () => api.restoreAccept() }, ST.icon('restore'), `Restore ${st.pending.length} ${st.pending.length === 1 ? 'tab' : 'tabs'}`, h('kbd', { text: 'Ctrl+Shift+R' })),
+          h('button', { class: 'btn primary', onclick: () => api.restoreAccept() }, ST.icon('restore'), `Restore ${st.pending.length} ${st.pending.length === 1 ? 'tab' : 'tabs'}`, h('kbd', { text: ST.kbd('Ctrl+Shift+R') })),
           h('button', { class: 'btn', onclick: () => api.restoreDecline() }, 'Start fresh')),
         h('div', { class: 'wl-meta', text: withAi ? `${withAi} with an AI session to resume` : '' }),
         list));
@@ -300,10 +300,10 @@
     card.appendChild(h('div', { class: 'wl-section' }, h('div', { class: 'wl-h', text: 'Quick start' }), quick));
 
     const recent = h('div', { class: 'wl-recent' }, h('div', { class: 'wl-empty', text: 'Loading recent sessions…' }));
-    card.appendChild(h('div', { class: 'wl-section' }, h('div', { class: 'wl-h' }, 'Recent sessions', h('button', { class: 'link', onclick: () => ST.palette.open('sessions') }, 'Search… ', h('kbd', { text: 'Ctrl+Shift+F' }))), recent));
+    card.appendChild(h('div', { class: 'wl-section' }, h('div', { class: 'wl-h' }, 'Recent sessions', h('button', { class: 'link', onclick: () => ST.palette.open('sessions') }, 'Search… ', h('kbd', { text: ST.kbd('Ctrl+Shift+F') }))), recent));
 
-    const keys = [['Ctrl+Shift+P', 'command palette'], ['Ctrl+Shift+T', 'new tab'], ['Alt+1…9', 'switch tab'], ['Ctrl+Shift+U', 'next waiting'], ['Ctrl+Shift+B', 'sidebar'], ['Ctrl+Shift+D', 'split']];
-    card.appendChild(h('div', { class: 'wl-keys' }, keys.map(([k, t]) => h('span', null, h('kbd', { text: k }), ' ' + t))));
+    const keys = [['Ctrl+Shift+P', 'command palette'], ['Ctrl+Shift+T', 'new tab'], [ST.IS_MAC ? '⌘1…9' : 'Alt+1…9', 'switch tab'], ['Ctrl+Shift+U', 'next waiting'], ['Ctrl+Shift+B', 'sidebar'], ['Ctrl+Shift+D', 'split']];
+    card.appendChild(h('div', { class: 'wl-keys' }, keys.map(([k, t]) => h('span', null, h('kbd', { text: ST.kbd(k) }), ' ' + t))));
     root.replaceChildren(card);
     if (wasHidden) requestAnimationFrame(() => root.classList.add('show'));
 

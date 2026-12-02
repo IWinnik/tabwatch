@@ -3,9 +3,14 @@ const path = require('path');
 const { STATE_DIR, readJson, writeJsonAtomic } = require('../shared/paths');
 
 const CONFIG_FILE = path.join(STATE_DIR, 'config.json');
+const FONT_FALLBACK = {
+  win32: 'Cascadia Mono, Consolas, monospace',
+  darwin: '"SF Mono", Menlo, monospace',
+  linux: '"DejaVu Sans Mono", "Ubuntu Mono", monospace',
+};
 const DEFAULTS = Object.freeze({
   theme: 'catppuccin-mocha',
-  fontFamily: 'JetBrains Mono, Cascadia Mono, Consolas, monospace',
+  fontFamily: `JetBrains Mono, ${FONT_FALLBACK[process.platform] || FONT_FALLBACK.win32}`,
   fontSize: 14,
   sidebarWidth: 280,
   sidebarCollapsed: false,
@@ -13,7 +18,7 @@ const DEFAULTS = Object.freeze({
   sound: true,
   terminalTheme: 'vscode-hc',
   uiTheme: 'high-contrast', // app chrome look: 'high-contrast' | 'catppuccin'
-  rightClick: 'copy-paste',
+  rightClick: process.platform === 'darwin' ? 'menu' : 'copy-paste', // macOS: right click = context menu, as usual there
   copyOnSelect: false,
   lineHeight: 1.12,
   cursorStyle: 'bar',

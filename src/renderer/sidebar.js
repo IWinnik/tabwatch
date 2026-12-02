@@ -45,7 +45,7 @@
     r.resumeLast = h('button', { class: 'card-resume', text: '↻ Resume last' });
     r.body = h('div', { class: 'card-body' }, h('div', { class: 'row1' }, r.title, r.pencil), r.meta, r.preview, r.resumeLast);
     r.num = h('span', { class: 'num' });
-    r.close = h('button', { class: 'card-close', title: 'Close (Ctrl+Shift+W)', html: ST.ICONS.close });
+    r.close = h('button', { class: 'card-close', title: ST.kbd('Close (Ctrl+Shift+W)'), html: ST.ICONS.close });
     r.dot = h('span', { class: 'dot' });
     r.elapsed = h('span', { class: 'elapsed' });
     r.ctxFill = h('div', { class: 'ctx-fill' });

@@ -80,6 +80,8 @@
       smoothScrollDuration: 0,
       rightClickSelectsWord: false,
       altClickMovesCursor: false,
+      // macOS: Option acts as Meta (Alt+key / Option+Enter in Claude Code, readline word moves)
+      ...(ST.IS_MAC ? { macOptionIsMeta: true, macOptionClickForcesSelection: true } : {}),
       theme: ST.themeFor(s.terminalTheme),
     });
     const fit = new window.FitAddon.FitAddon();
@@ -123,7 +125,7 @@
       // Polish layout: AltGr (= Ctrl+Alt) still held after typing ą/ę/ś… then Space -> xterm would send
       // ESC NUL instead of a space. Windows Terminal/Tabby treat it as a plain space; so do we.
       // Ctrl+Space alone (NUL) is left untouched.
-      if (ev.code === 'Space' && !ev.metaKey && (ev.getModifierState('AltGraph') || (ev.ctrlKey && ev.altKey))) {
+      if (ST.IS_WIN && ev.code === 'Space' && !ev.metaKey && (ev.getModifierState('AltGraph') || (ev.ctrlKey && ev.altKey))) {
         ev.preventDefault(); ev.stopPropagation();
         if (term.input) term.input(' ', true); else api.input(paneId, ' ');
         return false;
@@ -141,13 +143,25 @@
     }
     // copy on select (optional) — debounced so dragging doesn't hammer the clipboard
     let selT = 0;
+    // Linux: the selection also goes to the PRIMARY selection (pasted with a middle click anywhere).
     term.onSelectionChange(() => {
-      if (!ST.state.settings.copyOnSelect) return;
+      if (!ST.state.settings.copyOnSelect && !ST.IS_LINUX) return;
       clearTimeout(selT);
-      selT = setTimeout(() => { if (term.hasSelection()) api.clipWrite(term.getSelection()); }, 150);
+      selT = setTimeout(() => {
+        if (!term.hasSelection()) return;
+        const sel = term.getSelection();
+        if (ST.state.settings.copyOnSelect) api.clipWrite(sel);
+        if (ST.IS_LINUX && api.clipWriteSelection) api.clipWriteSelection(sel);
+      }, 150);
     });
-    // middle click = paste (like Linux terminals / Tabby)
-    host.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); ST.pasteInto(p); } });
+    // middle click = paste (like Linux terminals / Tabby); on Linux it pastes the PRIMARY selection
+    const middlePaste = async () => {
+      if (!ST.IS_LINUX || !api.clipReadSelection) { ST.pasteInto(p); return; }
+      let text = '';
+      try { text = await api.clipReadSelection(); } catch {}
+      if (text && !p.disposed) p.term.paste(text);
+    };
+    host.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); middlePaste(); } });
     host.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
     // drop files -> paste their quoted paths (works for Claude/Codex image attachments too)
     el.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });

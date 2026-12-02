@@ -90,7 +90,7 @@
     }
   }
 
-  function hint(k, t) { return h('span', { class: 'pl-hint' }, h('kbd', { text: k }), ' ' + t); }
+  function hint(k, t) { return h('span', { class: 'pl-hint' }, h('kbd', { text: ST.kbd(k) }), ' ' + t); }
 
   // ---------- polecenia ----------
   function commandList() {
@@ -148,7 +148,7 @@
         iconEl: () => ST.agentIcon(d),
         dot: ST.statusClass(d),
         accent: d.color,
-        hint: i < 9 ? `Alt+${i + 1}` : '',
+        hint: i < 9 ? ST.tabKeyHint(i + 1) : '',
         kw: [d.agentName, d.repo, d.branch, d.cwd, d.lastPrompt].filter(Boolean).join(' '),
         run: () => api.activate(id),
       };
@@ -259,7 +259,7 @@
           it.subtitle ? h('span', { class: 'pl-sub', text: it.subtitle }) : null),
         it.dot ? h('span', { class: 'dot ' + it.dot }) : null,
         it.tag ? h('span', { class: 'pl-tag', text: it.tag }) : null,
-        it.hint ? h('kbd', { class: 'pl-kbd', text: it.hint }) : null);
+        it.hint ? h('kbd', { class: 'pl-kbd', text: ST.kbd(it.hint) }) : null);
       if (it.accent) row.style.setProperty('--accent', it.accent);
       row.addEventListener('mousemove', () => { if (sel !== i) { sel = i; markSel(); } });
       row.addEventListener('mousedown', (e) => { e.preventDefault(); sel = i; runSel(); });
@@ -324,15 +324,15 @@
 
   function onKey(e) {
     e.stopPropagation();
-    const ctrl = e.ctrlKey, shift = e.shiftKey;
+    const ctrl = e.ctrlKey, mod = ST.mod(e), shift = e.shiftKey; // ctrl: Ctrl+N/P list navigation everywhere
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
     if (e.key === 'Enter') { e.preventDefault(); runSel(); return; }
     if (e.key === 'ArrowDown' || (ctrl && e.code === 'KeyN') || (e.key === 'Tab' && !shift)) { e.preventDefault(); move(1); return; }
     if (e.key === 'ArrowUp' || (ctrl && e.code === 'KeyP' && !shift) || (e.key === 'Tab' && shift)) { e.preventDefault(); move(-1); return; }
     if (e.key === 'PageDown') { e.preventDefault(); move(8); return; }
     if (e.key === 'PageUp') { e.preventDefault(); move(-8); return; }
-    if (ctrl && shift && e.code === 'KeyP') { e.preventDefault(); if (mode === 'commands') close(); else switchMode('commands'); return; }
-    if (ctrl && shift && e.code === 'KeyF') { e.preventDefault(); if (mode === 'sessions') close(); else switchMode('sessions'); return; }
+    if (mod && shift && e.code === 'KeyP') { e.preventDefault(); if (mode === 'commands') close(); else switchMode('commands'); return; }
+    if (mod && shift && e.code === 'KeyF') { e.preventDefault(); if (mode === 'sessions') close(); else switchMode('sessions'); return; }
     if (e.key === 'Backspace' && !input.value && (mode === 'sessions' || mode === 'colors')) { e.preventDefault(); switchMode('commands'); }
   }
 

@@ -226,11 +226,23 @@
   // Zwraca true, gdy skrót obsłużony (wtedy xterm go nie dostaje).
   ST.handleKey = function handleKey(ev, pane) {
     const code = ev.code;
-    const ctrl = ev.ctrlKey, shift = ev.shiftKey, alt = ev.altKey;
+    // `ctrl` = the app modifier: Ctrl on Windows/Linux, Cmd on macOS (ST.mod).
+    const ctrl = ST.mod(ev), shift = ev.shiftKey, alt = ev.altKey;
     pane = pane || activePane();
     const tv = state.tabs.get(state.activeId);
 
-    if (alt && !ctrl && !shift && /^Digit[1-9]$/.test(code)) {
+    if (ST.IS_MAC) {
+      // macOS: a real Ctrl+key always goes to the terminal (^C, ^R, …), except Ctrl+(Shift+)Tab.
+      if (ev.ctrlKey && !ev.metaKey) {
+        if (ev.key === 'Tab' && !alt) { cycle(shift ? -1 : 1); return true; }
+        return false;
+      }
+      if (ctrl && shift && !alt && (code === 'BracketLeft' || code === 'BracketRight')) { cycle(code === 'BracketRight' ? 1 : -1); return true; }
+      if (ctrl && !shift && !alt && code === 'KeyA' && pane) { pane.term.selectAll(); return true; }
+    }
+    // Go to tab N: Alt+1…9 (Windows/Linux), Cmd+1…9 (macOS, where Option+digit belongs to the terminal).
+    const digitMod = ST.IS_MAC ? ctrl && !alt : alt && !ctrl;
+    if (digitMod && !shift && /^Digit[1-9]$/.test(code)) {
       const n = Number(code.slice(5));
       const id = n === 9 ? state.order[state.order.length - 1] : state.order[n - 1];
       if (id) api.activate(id);
@@ -277,10 +289,11 @@
           if (!pane) return false;
           paste(pane);
           return true;
-        case 'Insert': if (copySel(pane)) { pane.term.clearSelection(); return true; } return false;
+        // Ctrl+Insert / Shift+Insert: Windows convention
+        case 'Insert': if (ST.IS_WIN && copySel(pane)) { pane.term.clearSelection(); return true; } return false;
       }
     }
-    if (shift && !ctrl && !alt && code === 'Insert' && pane) { paste(pane); return true; }
+    if (ST.IS_WIN && shift && !ctrl && !alt && code === 'Insert' && pane) { paste(pane); return true; }
     return false;
   };
 
@@ -291,7 +304,7 @@
     if (ev.key === 'Escape') {
       if (ST.isDiffOpen()) { ev.preventDefault(); ST.closeDiff(); return; }
     }
-    if (ST.isDiffOpen() && !(ev.ctrlKey && ev.shiftKey && ev.code === 'KeyG')) return;
+    if (ST.isDiffOpen() && !(ST.mod(ev) && ev.shiftKey && ev.code === 'KeyG')) return;
     if (ST.isDiffOpen()) { ev.preventDefault(); ST.closeDiff(); return; }
     if (ST.handleKey(ev, null)) { ev.preventDefault(); ev.stopPropagation(); }
   });
@@ -362,6 +375,13 @@
 
   // ---------- pasek tytułu ----------
   function initChrome() {
+    // Static shortcut hints in index.html (data-kbd): ⌘ on macOS.
+    if (ST.IS_MAC) {
+      for (const el of document.querySelectorAll('[data-kbd]')) {
+        if (el.title) el.title = ST.kbd(el.title);
+        if (!el.children.length) el.textContent = ST.kbd(el.textContent);
+      }
+    }
     document.getElementById('tb-sidebar').addEventListener('click', () => ST.toggleSidebar());
     document.getElementById('tb-waiting').addEventListener('click', () => ST.jumpWaiting());
     document.getElementById('tb-command').addEventListener('click', () => ST.palette.open('commands'));
