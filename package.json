@@ -5,6 +5,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/",
+    "smoke": "node scripts/smoke.js",
+    "postinstall": "node scripts/postinstall.js",
     "install-hooks": "node scripts/install-hooks.js",
     "uninstall-hooks": "node scripts/install-hooks.js --uninstall"
   },

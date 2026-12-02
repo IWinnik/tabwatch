@@ -1141,6 +1141,13 @@ if (!app.requestSingleInstanceLock()) {
       if (pendingRestore.length && autoRestoreEnabled()) restoreAll();
       else if (!pendingRestore.length) createTab();
       shellNotice();
+      // CI smoke test (scripts/smoke.js): open a tab, cd, check cwd tracking + layout, screenshot, exit.
+      if (process.env.TABWATCH_SMOKE === '1') {
+        require('./smoke').start({
+          app, win, tabs: () => tabs, write: writePane, cdArg, normPath: P.normPath, shell: currentShell(), log: logLine,
+          cleanup: () => { quitting = true; for (const p of ptys.values()) { try { p.kill(); } catch {} } },
+        });
+      }
       // Diagnostics: TABWATCH_TEST_JS=<code> runs in the renderer 4 s after load (UI tests).
       if (process.env.TABWATCH_TEST_JS) {
         setTimeout(() => win.webContents.executeJavaScript(process.env.TABWATCH_TEST_JS).catch((e) => logLine('test js', e)), 4000);

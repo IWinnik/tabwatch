@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main, cross-platform]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Linux packages (zsh for the shell tests, xvfb for the app)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh xvfb
+
+      - name: npm ci
+        id: install
+        run: npm ci
+
+      - name: Unit tests
+        id: unit
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee test-output.txt
+
+      - name: Report failing tests
+        if: failure() && steps.unit.outcome == 'failure'
+        shell: bash
+        run: node scripts/ci-test-report.js test-output.txt
+
+      # Smoke tests of the real app: open a tab, cd into a dir with a space, check that the tab's cwd
+      # follows (OSC 7), measure the title bar, take screenshots. Results also show up as annotations.
+      - name: Smoke (Windows, Git Bash)
+        if: runner.os == 'Windows' && !cancelled() && steps.install.outcome == 'success'
+        shell: bash
+        run: node scripts/smoke.js --label windows-gitbash
+
+      - name: Smoke (macOS, zsh)
+        if: runner.os == 'macOS' && !cancelled() && steps.install.outcome == 'success'
+        run: node scripts/smoke.js --shell /bin/zsh --label macos-zsh
+
+      - name: Smoke (macOS, bash)
+        if: runner.os == 'macOS' && !cancelled() && steps.install.outcome == 'success'
+        run: node scripts/smoke.js --shell /bin/bash --label macos-bash
+
+      - name: Smoke (Linux, bash)
+        if: runner.os == 'Linux' && !cancelled() && steps.install.outcome == 'success'
+        run: xvfb-run -a -s "-screen 0 1440x900x24" node scripts/smoke.js --shell /bin/bash --label linux-bash
+
+      - name: Smoke (Linux, zsh)
+        if: runner.os == 'Linux' && !cancelled() && steps.install.outcome == 'success'
+        run: xvfb-run -a -s "-screen 0 1440x900x24" node scripts/smoke.js --shell /usr/bin/zsh --label linux-zsh
+
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ runner.os }}
+          path: smoke-out/
+          if-no-files-found: warn
