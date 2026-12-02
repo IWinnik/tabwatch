@@ -1,6 +1,13 @@
 # TabWatch zsh integration: see .zshenv in this folder.
 # /etc/zshrc (macOS) sets HISTFILE from ZDOTDIR, which is this folder right now: use the user's.
 [[ $HISTFILE == $TABWATCH_ZDOTDIR/.zsh_history ]] && HISTFILE=$TABWATCH_USER_ZDOTDIR/.zsh_history
+if [[ -n $TABWATCH_COMPINIT ]]; then
+  # Debian/Ubuntu global compinit, skipped in /etc/zsh/zshrc (see .zshenv): same thing, user's ZDOTDIR.
+  unset skip_global_compinit TABWATCH_COMPINIT
+  ZDOTDIR=$TABWATCH_USER_ZDOTDIR
+  autoload -U compinit && compinit
+  ZDOTDIR=$TABWATCH_ZDOTDIR
+fi
 if [[ -f $TABWATCH_USER_ZDOTDIR/.zshrc ]]; then
   ZDOTDIR=$TABWATCH_USER_ZDOTDIR
   source "$ZDOTDIR/.zshrc"

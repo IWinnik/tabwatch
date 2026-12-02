@@ -66,7 +66,7 @@ child.on('exit', (code, signal) => {
   const summary = [
     `ok=${r.ok}`, `shell=${r.shell && r.shell.file} (${r.shell && r.shell.kind})`,
     `initialCwd=${r.initialCwd}`, `target=${r.target}`, `detectedCwd=${r.detectedCwd}`,
-    `checks=${JSON.stringify(r.checks)}`,
+    `checks=${JSON.stringify(r.checks)}`, ...(r.rendererErrors && r.rendererErrors.length ? [`rendererErrors=${JSON.stringify(r.rendererErrors)}`] : []),
   ].join(' | ');
   const layout = [
     `platform=${L.platformAttr}`, `titlebar padding-left=${L.titlebarPaddingLeft}`,

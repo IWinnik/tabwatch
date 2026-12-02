@@ -30,6 +30,19 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh xvfb
 
+      # Group/world-writable completion dirs on the runner image make compinit ask
+      # "Ignore insecure directories?", which would block every zsh tab. Report and fix them.
+      - name: zsh compaudit (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          out=$(zsh -fc 'autoload -U compaudit; compaudit' 2>&1 || true)
+          echo "$out"
+          if [ -n "$out" ]; then
+            echo "::notice title=zsh compaudit (runner image)::$(echo "$out" | tr '\n' ' ')"
+            echo "$out" | grep '^/' | xargs -r sudo chmod g-w,o-w
+          fi
+
       - name: npm ci
         id: install
         run: npm ci

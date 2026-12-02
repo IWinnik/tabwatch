@@ -49,6 +49,11 @@ function start({ app, win, tabs, write, cdArg, normPath, shell, cleanup, log }) 
     shell: { file: shell.file, kind: shell.kind, fallbackFrom: shell.fallbackFrom || null },
     ok: false, checks: {}, errors: [], screenshots: [],
   };
+  // Uncaught renderer errors arrive as 'log' IPC messages (renderer util.js report()).
+  const rendererErrors = [];
+  require('electron').ipcMain.on('log', (e, msg) => {
+    if (/\[renderer (error|rejection)\]/.test(String(msg))) rendererErrors.push(String(msg).slice(0, 500));
+  });
   let finished = false;
   const finish = (code, why) => {
     if (finished) return;
@@ -120,6 +125,8 @@ function start({ app, win, tabs, write, cdArg, normPath, shell, cleanup, log }) 
       await win.webContents.executeJavaScript(`ST.palette.close(); true`);
     } catch (e) { result.errors.push(`palette: ${e.message}`); }
 
+    result.rendererErrors = rendererErrors;
+    result.checks.noRendererErrors = rendererErrors.length === 0;
     const failed = Object.entries(result.checks).filter(([, v]) => !v).map(([k]) => k);
     if (failed.length) return finish(1, `failed checks: ${failed.join(', ')}`);
     finish(0);

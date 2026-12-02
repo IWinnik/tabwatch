@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const G = require('../src/main/git');
+const real = (p) => fs.realpathSync.native(p);
 
 const run = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true }).trim();
 function repo(name) {
@@ -52,7 +53,9 @@ test('getGitInfo: branch, dirty count, cache and force refresh, subdirectory', a
   assert.equal((await G.getGitInfo(dir)).dirty, 0, 'cached for 5 s');
   assert.equal((await G.getGitInfo(dir, true)).dirty, 2, 'force bypasses cache');
   G.invalidate(dir);
-  assert.equal((await G.getGitInfo(dir.toUpperCase())).dirty, 2, 'cache key case-insensitive, invalidate works');
+  // case-insensitive cache key where the file system folds case (Windows, macOS)
+  const again = process.platform === 'linux' ? dir : dir.toUpperCase();
+  assert.equal((await G.getGitInfo(again)).dirty, 2, 'cache key, invalidate works');
 
   const sub = path.join(dir, 'src', 'deep');
   fs.mkdirSync(sub, { recursive: true });
@@ -79,7 +82,8 @@ test('createWorktree: creates <repo>.wt/<branch>, reuses it, handles existing br
 
   // started from inside a worktree -> still placed next to the main repo
   const wt2 = await G.createWorktree(wt, 'feat/y');
-  assert.equal(wt2, path.join(sb.root, 'app.wt', 'feat', 'y'));
+  // git reports the real path (macOS /private/var, Windows 8.3 short names in TEMP resolved)
+  assert.equal(real(wt2), real(path.join(sb.root, 'app.wt', 'feat', 'y')));
 
   // branch that already exists (no worktree yet) -> checked out, not re-created
   run(dir, 'branch', 'old');
