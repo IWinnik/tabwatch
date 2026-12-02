@@ -167,6 +167,11 @@ function shellEnv(tabId) {
     // e.g. CLAUDE_CODE_CHILD_SESSION disables transcript writing, and without it there is no resume.
     if (/^(ELECTRON_|CLAUDECODE$|CLAUDE_CODE_(ENTRYPOINT|CHILD_|SSE_PORT|SESSION_|EXECPATH|MESSAGING_)|CLAUDE_PID$|CLAUDE_EFFORT$|CODEX_THREAD_ID$|CODEX_SANDBOX|CODEX_CI$)/.test(k)) delete env[k];
   }
+  // Agents run git non-interactively (GCM_INTERACTIVE=never, GIT_TERMINAL_PROMPT=0). If TabWatch was
+  // started from inside one, those leak into every tab and `git push` can't log in. A tab is a human's shell.
+  if (env.GCM_INTERACTIVE === 'never') delete env.GCM_INTERACTIVE;
+  if (env.GIT_TERMINAL_PROMPT === '0') delete env.GIT_TERMINAL_PROMPT;
+  if (env.GIT_ASKPASS === '') delete env.GIT_ASKPASS;
   return env;
 }
 
