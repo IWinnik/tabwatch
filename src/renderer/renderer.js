@@ -399,7 +399,16 @@
       e.preventDefault();
       const sel = pane.term.hasSelection();
       if (state.settings.rightClick === 'copy-paste') {
-        // Windows Terminal style: selection -> copy, otherwise paste
+        // One right click = one action, even if the event arrives twice (some mice/drivers double-fire).
+        const now = Date.now();
+        if (now - (pane.lastRightClick || 0) < 400) { pane.term.focus(); return; }
+        pane.lastRightClick = now;
+        // Windows Terminal style: selection -> copy, otherwise paste. But if the app in the terminal
+        // tracks the mouse (full-screen TUIs like OpenCode), it already got this right click and may
+        // paste by itself -> pasting here too doubled the text. Then the app owns the click;
+        // Shift+right click still forces TabWatch's copy/paste.
+        const appOwnsMouse = pane.term.modes && pane.term.modes.mouseTrackingMode !== 'none';
+        if (appOwnsMouse && !e.shiftKey && !sel) { pane.term.focus(); return; }
         if (sel) { copySel(pane); pane.term.clearSelection(); ST.toast('Copied'); } else paste(pane);
         pane.term.focus();
         return;
